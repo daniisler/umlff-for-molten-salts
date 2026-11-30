@@ -159,16 +159,24 @@ print(
 print(f"T = {T_K:.0f} K,  dt = {DT_FS} fs,  NPT = {NPT_STEPS}, NVT = {NVT_STEPS} steps")
 print(f"out   : {OUT}/\n")
 
-# ---- 2. build the melt ----
-atoms = sim.build_system(
-    salt_anion=[ANION],
-    salt_cation=cations,
-    n_anions=[n_cl],
-    n_cations=n_cations,
-    density_guess=DENSITY_GUESS,
-    lattice="random",
-)
-print(f"built {len(atoms)} atoms, initial box = {atoms.get_volume():.1f} A^3\n")
+# ---- 2. build the melt (or load the MACE-MP-0 pre-equilibrated frame: env INIT_STRUCTURE=<extxyz>) ----
+_INIT = os.environ.get("INIT_STRUCTURE", "")
+if _INIT:
+    from ase.io import read
+
+    atoms = read(_INIT)
+    print(f"loaded pre-equilibrated start {_INIT}: {len(atoms)} atoms, box = {atoms.get_volume():.1f} A^3, "
+          f"density = {atoms.get_masses().sum() * 1.66054 / atoms.get_volume():.3f} g/cm^3\n")
+else:
+    atoms = sim.build_system(
+        salt_anion=[ANION],
+        salt_cation=cations,
+        n_anions=[n_cl],
+        n_cations=n_cations,
+        density_guess=DENSITY_GUESS,
+        lattice="random",
+    )
+    print(f"built {len(atoms)} atoms, initial box = {atoms.get_volume():.1f} A^3\n")
 
 # ---- relax the random start: remove bad contacts so dynamics starts sane ----
 # (a random packing has near-overlaps; releasing that energy is what spikes T.
@@ -176,8 +184,17 @@ print(f"built {len(atoms)} atoms, initial box = {atoms.get_volume():.1f} A^3\n")
 print("--- minimise (relax overlaps) ---")
 atoms.calc = sim.calc
 e0 = atoms.get_potential_energy()
-FIRE(atoms, logfile=str(OUT / "min.log")).run(fmax=1.0, steps=200)
+FIRE(atoms, logfile=str(OUT / "min.log")).run(fmax=0.5 if _INIT else 1.0, steps=1000 if _INIT else 200)
 print(f"energy {e0:.1f} -> {atoms.get_potential_energy():.1f} eV  (worst contacts relieved)\n")
+
+if _INIT:
+    # the frame was relaxed with a different potential (MACE-MP-0): thermalise at the fixed box first, so the UF3 energy mismatch
+    # is absorbed by the thermostat and does not hit the barostat (same step md_supersalt.py has)
+    print("--- NVT equilibration (thermalise the pre-equilibrated frame at fixed box) ---")
+    atoms = sim.run_nvt_simulation(
+        atoms, T=T_K, steps=int(os.environ.get("UF3_EQ_STEPS", "4000")), timestep_fs=DT_FS, nvt_dyn=NVT_DYN, tdamp_fs=TDAMP_FS,
+        write_interval=50, print_interval=200, traj_file=str(OUT / "eq.traj"), logfile=str(OUT / "eq_run.log"),
+    ) or atoms
 
 t0 = time.time()
 

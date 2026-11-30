@@ -94,6 +94,11 @@ def main():
                          "has no close contacts; NPT compresses to the real density). SuperSalt/MACE has no "
                          "ZBL wall, so a too-dense random start produces huge forces and explodes.")
     ap.add_argument("--model", default="data/SuperSalt-swa.model", help="path to the SuperSalt .model file")
+    ap.add_argument("--write-start", default="",
+                    help="build the random start, write it to this extxyz and exit (input for scripts/mp0_preequil.py)")
+    ap.add_argument("--init-structure", default="",
+                    help="start from this extxyz (the MACE-MP-0 pre-equilibrated frame) instead of a random pack")
+    ap.add_argument("--dtype", default="float64", help="MACE default dtype (float64 default; float32 is much faster on consumer/A2 GPUs)")
     ap.add_argument("--device", default="cpu", help="cpu (default) or mps (Apple GPU, experimental) or cuda")
     ap.add_argument("--barostat", default="nptberendsen",
                     help="nptberendsen (default, robust) | mtknpt (rigorous but can blow up from a cold start)")
@@ -123,7 +128,7 @@ def main():
     # shortest real cation-Cl bond (~2.25 A for Zn-Cl), so it catches overlaps WITHOUT touching the
     # physical liquid structure. Combined via SumCalculator exactly as the UF3 backend combines UF3+ZBL.
     sim = MoltenSaltSimulator(device=args.device, dispersion=None)
-    _mace = MACECalculator(model_paths=args.model, device=args.device, default_dtype="float64")
+    _mace = MACECalculator(model_paths=args.model, device=args.device, default_dtype=args.dtype)
     _wall = ZBLRepulsion(r_in=1.0, r_out=1.8)
     sim.calc = SumCalculator([_mace, _wall])
     print(f"[backend] SuperSalt MACE + short-range ZBL safety wall (<1.8 A): {args.model}")
@@ -139,13 +144,24 @@ def main():
     print(f"T = {T_K:.0f} K,  dt = {args.dt} fs,  NPT = {args.npt}, NVT = {args.nvt} steps")
     print(f"out   : {out}/\n")
 
-    # ---- build the melt ----
-    atoms = sim.build_system(
-        salt_anion=[ANION], salt_cation=cations,
-        n_anions=[n_cl], n_cations=n_cations,
-        density_guess=density_guess, lattice="random",
-    )
-    print(f"built {len(atoms)} atoms, initial box = {atoms.get_volume():.1f} A^3\n")
+    # ---- build the melt (or load the MP-0 pre-equilibrated frame) ----
+    if args.init_structure:
+        from ase.io import read
+        atoms = read(args.init_structure)
+        print(f"loaded pre-equilibrated start {args.init_structure}: {len(atoms)} atoms, "
+              f"box = {atoms.get_volume():.1f} A^3, density = {atoms.get_masses().sum() * 1.66054 / atoms.get_volume():.3f} g/cm^3\n")
+    else:
+        atoms = sim.build_system(
+            salt_anion=[ANION], salt_cation=cations,
+            n_anions=[n_cl], n_cations=n_cations,
+            density_guess=density_guess, lattice="random",
+        )
+        print(f"built {len(atoms)} atoms, initial box = {atoms.get_volume():.1f} A^3\n")
+    if args.write_start:
+        from ase.io import write
+        write(args.write_start, atoms)
+        print(f"wrote start structure {args.write_start}")
+        return
 
     # ---- relax the random start ----
     print("--- minimise (relax overlaps) ---")

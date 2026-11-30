@@ -72,7 +72,11 @@ def main():  # pylint: disable=too-many-locals,too-many-statements
             rec["cv_J_g_K"] = None
             print(f"  [{t} K] Cv failed: {exc}")
         try:
-            diff = ana.compute_diffusion_coefficient(T=t)  # Angstrom^2 / fs
+            try:
+                diff = ana.compute_diffusion_coefficient(T=t)  # Angstrom^2 / fs
+            except (TypeError, ValueError):
+                # short NVT (SuperSalt: 8 ps): the default last-10% window is shorter than fit_min_fs (1000 fs)
+                diff = ana.compute_diffusion_coefficient(T=t, eq_fraction=0.5)
             rec["diffusion_A2_fs"] = {k: float(v) for k, v in diff.items()}
             rec["diffusion_cm2_s"] = {k: float(v) * 0.1 for k, v in diff.items()}  # 1 A^2/fs = 0.1 cm^2/s
         except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught

@@ -80,3 +80,27 @@ bash scripts/run_supersalt_jobs.sh            # all 16
   file) — confirm against Shen et al. Nat. Commun. 2025 before trusting the Big density.
 - The UF3 MD array uses `afterok`, so one failed fit holds the whole MD array; re-run the
   failed fit and `scontrol release` (notes printed by `submit_all.sh`).
+
+## What was done differently in the MD runs (Nov 2026)
+Only the start structure and a few run settings changed compared with the description above.
+
+**Start structure (both SuperSalt and UF3).** A random box does not work as a start (the runs blow up), so every run now starts
+from a pre-equilibrated frame:
+1. `md_supersalt.py ... --write-start FILE` builds the random 150-atom box and writes it.
+2. `scripts/mp0_preequil.py FILE T OUT.extxyz` relaxes it with MACE-MP-0 (large) + D3 dispersion with zero damping
+   (FIRE, then a Langevin warm-up, then 10 ps NPT at T). `scripts/cluster/preeq_task.sh` does steps 1 and 2 together
+   and saves the frame as `preeq/ss_<name>_<T>K.extxyz`.
+3. SuperSalt starts from that frame: `md_supersalt.py ... --init-structure preeq/ss_<name>_<T>K.extxyz`.
+4. UF3 starts from the same frame: `INIT_STRUCTURE=preeq/ss_<name>_<T>K.extxyz python scripts/md_moltensaltcalc.py ...`.
+   (The 2-body and 3-body UF3 runs of one blend use the same frame.)
+
+**Other differences**
+- All runs use 150 atoms (UF3 used 400 before), so UF3 and SuperSalt start from the same structure.
+- UF3 (`md_moltensaltcalc.py`): when started from a frame it first runs a longer FIRE relaxation and 4000 NVT steps at fixed box
+  (`UF3_EQ_STEPS`) before the NPT.
+- SuperSalt (`md_supersalt.py`): new option `--dtype` (the runs used `float32`, which is much faster on the GPU; default stays `float64`).
+  It runs on GPU (`--device cuda`). No extra dispersion is added (its training data already contains it).
+- Output names: the pure-salt UF3 3-body runs use the prefix `<salt>_3b` and the blends `<blend>_2b` / `<blend>_3b`
+  (see `md_jobs_3body.txt`, `md_jobs_blends.txt`), so they do not overwrite earlier results.
+- `analyze_properties.py`: the diffusion fit falls back to the second half of the NVT when the NVT is short (SuperSalt, 8 ps).
+- The runs were started with plain background jobs on the lab nodes instead of the SLURM files above.
