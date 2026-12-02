@@ -84,12 +84,12 @@ NVT_STEPS = int(_arg(4, 2000))
 BAROSTAT = _arg(6, "mtknpt")  # mtknpt (rigorous) | nptberendsen (crude)
 _TARGET_OVERRIDE = _arg(7, "")  # optional atom count override for finite-size check
 _CATION_OVERRIDE = _arg(8, "")  # optional comma-sep cation subset, e.g. "Zr" for pure ZrCl4
-DENSITY_GUESS = 2.5  # g/cm^3, rough starting box; NPT relaxes it
+DENSITY_GUESS = float(os.environ.get("DENSITY_GUESS", "2.5"))
 DT_FS = float(os.environ.get("DT_FS", "1.0"))  # env override; 0.5 fs for Mg/Ca/Zn (1 fs timestep artifact)
 # MoltenSaltCalc simulator parameters, pinned to the documented defaults
 # (https://moltensaltcalc.readthedocs.io/en/latest/Simulator_API/); steps are CLI args.
 TAUT_FS = 100.0  # NPT temperature coupling time (fs)
-TAUP_FS = 1000.0  # NPT pressure coupling time (fs)
+TAUP_FS = float(os.environ.get("TAUP_FS", "1000.0"))  # NPT pressure coupling time (fs); env override for sweeps
 COMPRESSIBILITY = 5e-6  # 1/bar
 PRESSURE_BAR = 1.01325  # ~1 atm
 TCHAIN = 3  # MTK thermostat chain length
