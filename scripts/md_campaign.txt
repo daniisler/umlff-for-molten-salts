@@ -1,0 +1,44 @@
+# ============================================================================
+# UNIFIED UF3-vs-SuperSalt CAMPAIGN MANIFEST  (consistent MACE-MP-0 pipeline)
+# ----------------------------------------------------------------------------
+# One line per SYSTEM (11 pure salts + 5 blends = 16). run_campaign.sh walks this
+# file and, for every temperature, runs the SAME three phases from the SAME start:
+#
+#   preeq  : MACE-MP-0-large + D3 pre-equilibration           -> preeq/ss_<name>_<T>K.extxyz
+#   uf3    : UF3 MD started from that frame (INIT_STRUCTURE)   -> results/md_<name>_uf3_<tag>_<T>K/
+#   ss     : SuperSalt MD started from that frame              -> results/md_supersalt_<name>_ss_<tag>_<T>K/
+#
+# BOTH models read the identical pre-equilibrated frame, so the only difference
+# between the UF3 and SuperSalt columns is the force field itself.
+#
+#   <name>   <uf3_model>      <backend>  <composition>                                          <T1> <T2> <T3>
+#
+#   name        : short key; sets output names and the pre-eq key ss_<name>_<T>K
+#   uf3_model    : results/<uf3_model>/model.json  (fit in phase 0; override root with MODELS_ROOT)
+#   backend      : 2b | 3b  (informational -- md_moltensaltcalc.py auto-picks the fast backend)
+#   composition  : cation symbol for a pure salt, or a NO-SPACE mole-fraction blend (colon = blend)
+#   T1 T2 T3     : the three temperatures (low, mid, HIGH); the sweep uses the HIGH end
+#
+# Temperatures mirror md_jobs_3body.txt / md_jobs_blends.txt / md_jobs_supersalt.txt exactly,
+# so UF3 and SuperSalt line up salt-for-salt, T-for-T.
+# ============================================================================
+#
+# --- pure salts (11) ---
+NaCl    3body_NaCl       3b   Na                                                       1100 1250 1400
+LiCl    3body_LiCl       3b   Li                                                       920  1070 1220
+KCl     3body_KCl        3b   K                                                        1075 1225 1375
+RbCl    3body_RbCl       3b   Rb                                                       1020 1170 1320
+CsCl    3body_CsCl       3b   Cs                                                       950  1100 1250
+MgCl2   3body_MgCl       3b   Mg                                                       900  1000 1100
+CaCl2   3body_CaCl       3b   Ca                                                       1050 1150 1250
+SrCl2   3body_SrCl       3b   Sr                                                       1180 1330 1480
+BaCl2   3body_BaCl       3b   Ba                                                       1270 1380 1490
+ZnCl2   3body_ZnCl       3b   Zn                                                       600  780  960
+ZrCl4   3body_ZrCl       3b   Zr                                                       710  740  765
+#
+# --- blends (5) -- 3-body uses the per-blend subsystem model; Big is full chemistry (2-body only) ---
+NaKSr   3body_NaKSrCl    3b   Na:0.16,K:0.16,Sr:0.66                                   950  1050 1150
+NaMg    3body_NaMgCl     3b   Na:0.57,Mg:0.43                                          1200 1350 1500
+NaCaZn  3body_NaCaZnCl   3b   Na:0.58,Ca:0.12,Zn:0.30                                  1050 1200 1350
+NaKZn   3body_NaKZnCl    3b   Na:0.20,K:0.20,Zn:0.60                                   700  850  1000
+Big     2body_full_zbl   2b   Li:1,Na:1,Mg:1,K:1,Ca:1,Zn:1,Rb:1,Sr:1,Zr:1,Cs:1,Ba:1   1000 1200 1400
