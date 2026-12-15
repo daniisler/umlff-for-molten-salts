@@ -158,10 +158,13 @@ systems, not every salt. Uses the campaign's **3-body alkali models** and **pree
 already on the cluster.
 
 **Identical protocol to the density campaign** — 0.5 fs, 200 atoms, nptberendsen, 30 ps NPT /
-50 ps NVT, from the pre-equilibrated start frame. The only differences are what Green–Kubo requires:
+50 ps NVT, Nosé–Hoover tdamp 100 fs, from the pre-equilibrated start frame. Every dynamics and state
+parameter matches production. The only two differences are bookkeeping that Green–Kubo needs:
 - the stress tensor is written every 5 steps (not 200) — an *output* frequency for the ACF integrand, not a change to the trajectory;
-- the NVT uses a weak Nosé–Hoover thermostat (tdamp 1000 fs, not 100) — a tight thermostat damps the stress-ACF tail that is integrated and biases the viscosity;
 - 3 seeds, averaged — the GK viscosity is a single noisy collective signal with no per-atom averaging.
+
+(`TDAMP_FS` env overrides the NVT damping for a thermostat sensitivity check — Nosé–Hoover is a gentle
+global thermostat, so 100 fs is fine, but `TDAMP_FS=1000` on one salt confirms it if wanted.)
 
 Analyse each with `viscosity.py` at the ACF **plateau (~5 ps)**, averaged over the 3 seeds.
 

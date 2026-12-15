@@ -3,7 +3,8 @@
 FAST backend, chosen by the model's degree (2-body -> UF3FastCalculator,
 3-body -> UF3Fast3BodyCalculator), swapped into a fit_uf3 simulator. Writes
 nvt.traj with per-frame stress (the GK integrand), sampled every WRITE_EVERY fs.
-Transport wants minimal thermostatting -> weak Nose-Hoover (large tdamp). Use
+Same protocol as the density campaign; the Nose-Hoover tdamp defaults to 100 fs
+(production), overridable via TDAMP_FS for a thermostat sensitivity check. Use
 several SEEDs for independent replicas (GK viscosity is noisy; average the
 plateau across replicas).
 
@@ -14,6 +15,7 @@ plateau across replicas).
     INIT_STRUCTURE=<extxyz>  start from a pre-equilibrated frame (NVT-thermalise it first); else random melt
     BAROSTAT=mtknpt|nptberendsen  NPT barostat (default mtknpt; nptberendsen for stiff melts)
     DT_FS=1.0                integration timestep
+    TDAMP_FS=100.0           NVT Nose-Hoover damping time (default 100 fs, = production)
 
 Analyse:  uv run python scripts/viscosity.py results/md_<label> <T_K>
           (read the ACF running integral at its PLATEAU ~5 ps, not the noisy tail;
@@ -62,7 +64,7 @@ NVT_STEPS = int(_arg(5, 120000))
 WRITE_EVERY = int(_arg(6, 5))
 SEED = int(_arg(8, 1))
 DT_FS = float(os.environ.get("DT_FS", "1.0"))
-TDAMP_FS = 1000.0
+TDAMP_FS = float(os.environ.get("TDAMP_FS", "100.0"))
 BAROSTAT = os.environ.get("BAROSTAT", "mtknpt")
 np.random.seed(SEED)
 
