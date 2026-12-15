@@ -152,10 +152,18 @@ RUN="/home/unix/isler/PythonVenvs/uf3/bin/python" PRE="preeq" \
 ```
 
 ### Viscosity — Green–Kubo (`viscosity/`)
-**Alkali chlorides only** (NaCl 1100, KCl 1100, RbCl 1100, CsCl 1000, LiCl 1070 K), 3 seeds each =
-15 runs — not the stiff systems, not every salt. Uses the campaign's **3-body alkali models**
-(`results/3body_<salt>/model.json`), already on the cluster. Analyse each with `viscosity.py` at the
-ACF **plateau (~5 ps)**, averaged over the 3 seeds.
+**Alkali chlorides only**, at production state points so the preeq frames are reused:
+NaCl 1100, KCl 1075, RbCl 1170, CsCl 950, LiCl 1070 K — 3 seeds each = **15 runs**. Not the stiff
+systems, not every salt. Uses the campaign's **3-body alkali models** and **preeq frames**, both
+already on the cluster.
+
+**Identical protocol to the density campaign** — 0.5 fs, 200 atoms, nptberendsen, 30 ps NPT /
+50 ps NVT, from the pre-equilibrated start frame. The only differences are what Green–Kubo requires:
+- the stress tensor is written every 5 steps (not 200) — an *output* frequency for the ACF integrand, not a change to the trajectory;
+- the NVT uses a weak Nosé–Hoover thermostat (tdamp 1000 fs, not 100) — a tight thermostat damps the stress-ACF tail that is integrated and biases the viscosity;
+- 3 seeds, averaged — the GK viscosity is a single noisy collective signal with no per-atom averaging.
+
+Analyse each with `viscosity.py` at the ACF **plateau (~5 ps)**, averaged over the 3 seeds.
 
 Run (15 runs) — through the campaign worker, or directly with no worker:
 
