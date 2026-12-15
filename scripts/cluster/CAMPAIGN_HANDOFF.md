@@ -31,6 +31,13 @@ between the UF3 and SuperSalt columns is the force field itself.
   5 blends are published (Zenodo `15734854`) → `ss_ref=paper` in the manifest, and
   phase `ss` skips them.
 
+>
+> **Follow-up (stiff systems):** in production the 5 stiff systems — MgCl₂, ZnCl₂, NaMg,
+> NaCaZn, NaKZn — gave no usable UF3 result (3-body boils/collapses). A dedicated
+> per-system 2-body fit recovers **MgCl₂, ZnCl₂, NaMg**; **NaCaZn and NaKZn are
+> exclusions** (2-body demixes, 3-body boils), alongside ZrCl₄. See
+> `stiff_2body/STIFF_2BODY_HANDOFF.md`.
+
 ### Production totals (dt 0.5 fs, 200 atoms)
 48 pre-eq frames + 48 UF3 runs + 21 SuperSalt runs = **117 MD runs**, + 23 analyses.
 
@@ -121,3 +128,27 @@ Jobs are independent → split index ranges and phases across nodes to paralleli
 
 The 9 `ss_ref=paper` systems take their SuperSalt column from the Zenodo source
 data (`15734854`) — a separate pull into the comparison tables, not an MD run here.
+
+
+---
+
+## Follow-up campaigns (post-production)
+
+### Stiff systems — dedicated 2-body (`stiff_2body/`)
+The 5 stiff systems had no usable UF3 result from the 3-body production runs (they boil or
+collapse). The fix is a **dedicated per-system 2-body fit** (locked knobs + ZBL), run through the
+*identical* protocol (dt 0.5 fs, 200 atoms, 30/50 ps, nptberendsen) from the **same preeq frames**.
+- **Recovered (run):** MgCl₂ (900/1000/1100 K), ZnCl₂ (600/780/960 K), NaMg (1200/1350/1500 K).
+  **UF3 only** — the SuperSalt reference for these already exists (`supersalt_{MgCl2,ZnCl2,NaMg}`).
+- **Excluded (not run):** NaCaZn, NaKZn — charge-demix with both the dedicated and the full
+  12-element 2-body model, and boil with 3-body; reported alongside ZrCl₄.
+- Queue `stiff_2body/queue_stiff_2body_cpu.txt` (9 MD + 3 analyses); the 9 start frames are bundled
+  in `preeq/`. Full guide: `stiff_2body/STIFF_2BODY_HANDOFF.md`.
+- Run: `RUN=<uf3 venv python> PRE=preeq bash scripts/run_stiff_2body_local.sh` (or the queue via the
+  campaign worker).
+
+### Viscosity — Green–Kubo (`viscosity/`)
+**Alkali chlorides only** (NaCl 1100, KCl 1100, RbCl 1100, CsCl 1000, LiCl 1070 K), 3 seeds each =
+15 runs — not the stiff systems, not every salt. Uses the campaign's **3-body alkali models**
+(`results/3body_<salt>/model.json`), already on the cluster. Analyse each with `viscosity.py` at the
+ACF **plateau (~5 ps)**, averaged over the 3 seeds. Queue: `viscosity/queue_viscosity_cpu.txt`.
