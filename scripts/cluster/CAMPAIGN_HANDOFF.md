@@ -144,11 +144,24 @@ collapse). The fix is a **dedicated per-system 2-body fit** (locked knobs + ZBL)
   12-element 2-body model, and boil with 3-body; reported alongside ZrCl₄.
 - Queue `stiff_2body/queue_stiff_2body_cpu.txt` (9 MD + 3 analyses); the 9 start frames are bundled
   in `preeq/`. Full guide: `stiff_2body/STIFF_2BODY_HANDOFF.md`.
-- Run: `RUN=<uf3 venv python> PRE=preeq bash scripts/run_stiff_2body_local.sh` (or the queue via the
-  campaign worker).
+- Run (UF3 only; 9 MD runs + 3 analyses):
+
+```bash
+RUN="/home/unix/isler/PythonVenvs/uf3/bin/python" PRE="preeq" \
+  bash scripts/run_stiff_2body_local.sh
+```
 
 ### Viscosity — Green–Kubo (`viscosity/`)
 **Alkali chlorides only** (NaCl 1100, KCl 1100, RbCl 1100, CsCl 1000, LiCl 1070 K), 3 seeds each =
 15 runs — not the stiff systems, not every salt. Uses the campaign's **3-body alkali models**
 (`results/3body_<salt>/model.json`), already on the cluster. Analyse each with `viscosity.py` at the
-ACF **plateau (~5 ps)**, averaged over the 3 seeds. Queue: `viscosity/queue_viscosity_cpu.txt`.
+ACF **plateau (~5 ps)**, averaged over the 3 seeds.
+
+Run (15 runs) — through the campaign worker, or directly with no worker:
+
+```bash
+bash <campaign queue_worker.sh> scripts/cluster/viscosity/queue_viscosity_cpu.txt
+# or, no worker (each queue line is a full command):
+while IFS='|' read -r _ _ _ cmd; do [ -n "$cmd" ] && eval "$cmd"; done \
+  < scripts/cluster/viscosity/queue_viscosity_cpu.txt
+```
